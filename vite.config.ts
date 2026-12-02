@@ -5,6 +5,9 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 
 export default defineConfig({
+  // NEXT_PUBLIC_* lets the Vercel ↔ Supabase integration's public vars work as-is.
+  // Never add a bare 'SUPABASE_' prefix here: it would expose the service-role key.
+  envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
   plugins: [
     react(),
     tailwindcss(),
