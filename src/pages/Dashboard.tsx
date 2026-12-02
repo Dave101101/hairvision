@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { ArrowRight, Clock, Heart, Palette, ScanFace, Settings, Sparkles, User2, Users, Wand2 } from 'lucide-react';
+import { ArrowRight, Clock, Coins, Heart, Palette, ScanFace, Settings, Sparkles, User2, Users, Wand2 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useAppData } from '@/context/AppDataContext';
 import { recommend } from '@/lib/compatibility';
@@ -13,7 +13,7 @@ import { timeAgo } from '@/lib/cn';
 
 export default function Dashboard() {
   const { profile } = useAuth();
-  const { hairstyles, latestScan, favourites } = useAppData();
+  const { hairstyles, latestScan, favourites, credits } = useAppData();
   const { items: recent, loading } = useGenerations(4);
   const pref = profile?.catalog_preference ?? 'all';
   const pool = useMemo(() => hairstyles.filter((h) => pref === 'all' || h.catalog === pref || h.catalog === 'unisex'), [hairstyles, pref]);
@@ -28,6 +28,7 @@ export default function Dashboard() {
     { to: '/app/styles?catalog=men', icon: User2, title: "Men's hairstyles", desc: 'Fades, tapers, waves & more' },
     { to: '/app/styles?catalog=women', icon: Users, title: "Women's hairstyles", desc: 'Braids, wigs, natural & heritage' },
     { to: '/app/colour', icon: Palette, title: 'Hair colour studio', desc: 'Burgundy, copper, platinum…' },
+    { to: '/app/credits', icon: Coins, title: `${credits ?? 0} credits`, desc: 'Top up to create more looks' },
     { to: '/app/settings', icon: Settings, title: 'Profile settings', desc: 'Preferences & privacy' },
   ];
 

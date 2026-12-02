@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { AlertTriangle, Download, Flag, Maximize2, Palette, RefreshCw, Search, Settings2, Sparkles, SplitSquareHorizontal, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Coins, Download, Flag, Maximize2, Palette, RefreshCw, Search, Settings2, Sparkles, SplitSquareHorizontal, Wand2, X } from 'lucide-react';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -24,7 +24,7 @@ import { cn } from '@/lib/cn';
 const STAGES = ['Uploading your photo securely', 'Mapping hair and face regions', 'Styling the new look', 'Matching light and texture', 'Final touches'];
 
 export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style' | 'colour' }) {
-  const { hairstyles, latestScan, photo, setPhoto, watermark } = useAppData();
+  const { hairstyles, latestScan, photo, setPhoto, watermark, credits, setCredits } = useAppData();
   const { profile, isAdmin } = useAuth();
   const toast = useToast();
   const consent = useFaceConsent();
@@ -55,6 +55,7 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
   }, [params, hairstyles]);
   useEffect(() => { setKeepOriginal(!!profile?.keep_originals); }, [profile?.keep_originals]);
 
+  const { refreshCredits: refreshBalance } = useAppData();
   const loadStatus = useCallback(() => {
     getProviderStatus().then((s) => { setStatus(s); setStatusError(null); }).catch((e) => setStatusError(e));
   }, []);
@@ -98,10 +99,12 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
         keepOriginal,
       });
       setResult(res);
-      setStatus((s) => (s ? { ...s, usage: res.usage } : s));
+      setStatus((s) => (s ? { ...s, usage: res.usage, credits: res.credits ?? s.credits } : s));
+      if (res.credits) setCredits(res.credits.balance);
       toast('Your new look is ready ✨', 'success');
     } catch (e) {
       setError(e instanceof ApiError ? e : new ApiError((e as Error).message));
+      refreshBalance();
       if ((e as ApiError).code?.startsWith('LIMIT')) loadStatus();
     } finally {
       clearInterval(timer.current);
@@ -121,6 +124,8 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
   };
 
   const label = mode === 'style' ? selected?.name : chosenColour?.name;
+  const charged = status?.credits?.charged ?? false;
+  const outOfCredits = charged && (credits ?? 0) < 1;
 
   return (
     <div>
@@ -190,8 +195,9 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
             <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card flex gap-3 border-rose/40 p-4" role="alert">
               <AlertTriangle className="mt-0.5 size-5 shrink-0 text-rose" />
               <div className="flex-1 text-sm">
-                <p className="font-semibold">{error.code === 'PROVIDER_NOT_CONFIGURED' ? 'AI provider not configured' : error.code?.startsWith('LIMIT') ? 'Generation limit reached' : 'Generation failed'}</p>
+                <p className="font-semibold">{error.code === 'PROVIDER_NOT_CONFIGURED' ? 'AI provider not configured' : error.code === 'INSUFFICIENT_CREDITS' ? 'Out of credits' : error.code?.startsWith('LIMIT') ? 'Generation limit reached' : 'Generation failed'}</p>
                 <p className="mt-1 text-muted">{error.message}</p>
+                {error.code === 'INSUFFICIENT_CREDITS' && <Link to="/app/credits" className="mt-3 inline-flex items-center gap-1.5 rounded-xl gold-bg px-3 py-2 text-xs font-bold text-[#1a120b]"><Coins className="size-4" />Buy credits</Link>}
                 {error.retryable && <Button size="sm" variant="secondary" className="mt-3" icon={<RefreshCw className="size-4" />} onClick={generate}>Try again</Button>}
               </div>
             </motion.div>
@@ -232,10 +238,16 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
             <Toggle checked={keepOriginal} onChange={setKeepOriginal} disabled={!profile?.keep_originals}
               label="Keep my original for comparison"
               description={profile?.keep_originals ? 'Stored privately so History can show before & after.' : <>Turn on “Keep originals” in <Link to="/app/settings" className="underline">Settings</Link> to enable.</>} />
-            <Button variant="gold" size="lg" className="w-full" disabled={!canGenerate || configured === false} loading={busy} onClick={generate} icon={<Wand2 className="size-4" />}>
-              {busy ? 'Generating…' : !photo ? 'Add a photo to begin' : mode === 'style' && !selected ? 'Select a hairstyle' : mode === 'colour' && !chosenColour ? 'Select a colour' : `Generate ${label}`}
-            </Button>
-            {status && <p className="flex items-center justify-between text-xs text-muted"><span>{remaining} of {status.usage.limits.daily_per_user} generations left today</span><span className="flex items-center gap-1"><Settings2 className="size-3" />{status.providerLabel}</span></p>}
+            {outOfCredits ? (
+              <Link to="/app/credits" className="flex h-13 w-full items-center justify-center gap-2 rounded-2xl gold-bg font-semibold text-[#1a120b]"><Coins className="size-4" />You’re out of credits — buy more</Link>
+            ) : (
+              <Button variant="gold" size="lg" className="w-full" disabled={!canGenerate || configured === false} loading={busy} onClick={generate} icon={<Wand2 className="size-4" />}>
+                {busy ? 'Generating…' : !photo ? 'Add a photo to begin' : mode === 'style' && !selected ? 'Select a hairstyle' : mode === 'colour' && !chosenColour ? 'Select a colour' : `Generate ${label}${charged ? ' · 1 credit' : ''}`}
+              </Button>
+            )}
+            {status && <p className="flex items-center justify-between text-xs text-muted">
+              {charged ? <Link to="/app/credits" className="flex items-center gap-1 font-semibold hover:text-text"><Coins className="size-3.5 text-accent" />{credits ?? status.credits?.balance ?? 0} credits</Link> : <span>{remaining} of {status.usage.limits.daily_per_user} generations left today</span>}
+              <span className="flex items-center gap-1"><Settings2 className="size-3" />{status.providerLabel}</span></p>}
           </div>
         </div>
       </div>

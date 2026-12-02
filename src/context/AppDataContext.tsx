@@ -20,6 +20,10 @@ interface AppData {
   watermark: WatermarkSettings;
   limits: GenerationLimits | null;
   reloadSettings: () => Promise<void>;
+  credits: number | null;
+  billingEnabled: boolean;
+  refreshCredits: () => Promise<void>;
+  setCredits: (n: number) => void;
   /** The photo currently loaded into the studio. In memory only — never persisted. */
   photo: string | null;
   setPhoto: (dataUrl: string | null) => void;
@@ -40,6 +44,15 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
   const [watermark, setWatermark] = useState<WatermarkSettings>(DEFAULT_WATERMARK);
   const [limits, setLimits] = useState<GenerationLimits | null>(null);
   const [photo, setPhoto] = useState<string | null>(null);
+  const [credits, setCredits] = useState<number | null>(null);
+  const [billingEnabled, setBillingEnabled] = useState(false);
+
+  const refreshCredits = useCallback(async () => {
+    if (!user) { setCredits(null); return; }
+    const { data } = await supabase.from('wallets').select('balance').eq('user_id', user.id).maybeSingle();
+    setCredits(data?.balance ?? 0);
+  }, [user]);
+  useEffect(() => { refreshCredits(); }, [refreshCredits]);
 
   const reloadCatalog = useCallback(async () => {
     if (!isSupabaseConfigured) return;
@@ -62,6 +75,7 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
     for (const row of data ?? []) {
       if (row.key === 'watermark') setWatermark({ ...DEFAULT_WATERMARK, ...(row.value as object) });
       if (row.key === 'generation_limits') setLimits(row.value as GenerationLimits);
+      if (row.key === 'billing') setBillingEnabled(!!(row.value as { enabled?: boolean })?.enabled);
     }
   }, []);
 
@@ -110,8 +124,8 @@ export function AppDataProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo(() => ({
     categories, hairstyles, catalogSource, catalogLoading, reloadCatalog, favourites, isFavourite, toggleFavourite, setFavouriteCollection,
-    latestScan, saveScan, watermark, limits, reloadSettings, photo, setPhoto,
-  }), [categories, hairstyles, catalogSource, catalogLoading, reloadCatalog, favourites, isFavourite, toggleFavourite, setFavouriteCollection, latestScan, saveScan, watermark, limits, reloadSettings, photo]);
+    latestScan, saveScan, watermark, limits, reloadSettings, photo, setPhoto, credits, billingEnabled, refreshCredits, setCredits,
+  }), [credits, billingEnabled, refreshCredits, categories, hairstyles, catalogSource, catalogLoading, reloadCatalog, favourites, isFavourite, toggleFavourite, setFavouriteCollection, latestScan, saveScan, watermark, limits, reloadSettings, photo]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

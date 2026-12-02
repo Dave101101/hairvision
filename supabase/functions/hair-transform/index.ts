@@ -10,6 +10,7 @@ import { corsHeaders, json } from '../_shared/cors.ts';
 import { getProvider } from '../_shared/providers/index.ts';
 import { ProviderError } from '../_shared/providers/types.ts';
 import { buildPrompt, ColourForPrompt } from '../_shared/prompts.ts';
+import { getBilling } from '../_shared/billing.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -50,6 +51,12 @@ Deno.serve(async (req) => {
   const { data: limitsRow } = await admin.from('app_settings').select('value').eq('key', 'generation_limits').maybeSingle();
   const limits: Limits = { daily_per_user: 10, monthly_per_user: 100, global_daily: 500, ...(limitsRow?.value ?? {}) };
   const usage = await getUsage(admin, user.id);
+  const { billing } = await getBilling(admin);
+  const { data: roleRow } = await admin.from('user_roles').select('role').eq('user_id', user.id).eq('role', 'admin').maybeSingle();
+  const isAdmin = !!roleRow;
+  const charge = billing.enabled && !isAdmin; // admins generate free (for testing)
+  const { data: wallet } = await admin.from('wallets').select('balance').eq('user_id', user.id).maybeSingle();
+  const balance = wallet?.balance ?? 0;
 
   if (body.action === 'status') {
     return json({
@@ -59,6 +66,7 @@ Deno.serve(async (req) => {
       configured: provider.isConfigured(),
       missing: provider.missingConfig(),
       usage: { ...usage, limits },
+      credits: { enabled: billing.enabled, charged: charge, balance },
     });
   }
 
@@ -108,6 +116,10 @@ Deno.serve(async (req) => {
   }
   if (!style && !colour) return json({ error: 'Choose a hairstyle or a hair colour.' }, 400);
 
+  if (charge && balance < 1) {
+    return json({ error: 'You’re out of credits. Buy a credit pack to keep creating looks.', code: 'INSUFFICIENT_CREDITS' }, 402);
+  }
+
   // ── Record the attempt (usage tracking) ────────────────────────────────────
   const { data: gen, error: insErr } = await admin.from('generations').insert({
     user_id: user.id,
@@ -119,6 +131,17 @@ Deno.serve(async (req) => {
     status: 'pending',
   }).select('id').single();
   if (insErr || !gen) return json({ error: 'Could not start generation.' }, 500);
+
+  // ── Charge 1 credit up front (refunded automatically if generation fails) ──
+  let newBalance = balance;
+  if (charge) {
+    const { data: nb, error: chargeErr } = await admin.rpc('apply_credits', { target: user.id, change: -1, why: 'generation', ref: `gen-${gen.id}`, memo: style ? style.name : colour?.name });
+    if (chargeErr) {
+      await admin.from('generations').update({ status: 'failed', error: 'Insufficient credits' }).eq('id', gen.id);
+      return json({ error: 'You’re out of credits. Buy a credit pack to keep creating looks.', code: 'INSUFFICIENT_CREDITS' }, 402);
+    }
+    newBalance = nb as number;
+  }
 
   const started = Date.now();
   const controller = new AbortController();
@@ -156,15 +179,20 @@ Deno.serve(async (req) => {
       model: result.model,
       durationMs,
       usage: { today: usage.today + 1, month: usage.month + 1, limits },
+      credits: { enabled: billing.enabled, charged: charge, balance: newBalance },
     });
   } catch (e) {
     const err = e as Error;
     const isAbort = err.name === 'AbortError';
     const message = isAbort ? 'The AI provider took too long to respond.' : err.message;
     await admin.from('generations').update({ status: 'failed', error: message.slice(0, 500), duration_ms: Date.now() - started }).eq('id', gen.id);
+    if (charge) {
+      const { data: rb } = await admin.rpc('apply_credits', { target: user.id, change: 1, why: 'refund', ref: `refund-${gen.id}`, memo: 'Generation failed — credit returned' });
+      if (typeof rb === 'number') newBalance = rb;
+    }
     const status = e instanceof ProviderError ? e.status : isAbort ? 504 : 500;
     const retryable = e instanceof ProviderError ? e.retryable : true;
-    return json({ error: message, code: 'GENERATION_FAILED', retryable, id: gen.id }, status);
+    return json({ error: message + (charge ? ' Your credit was refunded.' : ''), code: 'GENERATION_FAILED', retryable, id: gen.id, credits: { enabled: billing.enabled, charged: charge, balance: newBalance } }, status);
   } finally {
     clearTimeout(timeout);
   }
@@ -176,7 +204,8 @@ function startOfDayISO() {
   return d.toISOString();
 }
 
-async function getUsage(admin: ReturnType<typeof createClient>, userId: string) {
+// deno-lint-ignore no-explicit-any
+async function getUsage(admin: any, userId: string) {
   const month = new Date();
   month.setUTCDate(1);
   month.setUTCHours(0, 0, 0, 0);

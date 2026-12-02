@@ -17,6 +17,8 @@ const Recommendations = lazy(() => import('./pages/Recommendations'));
 const History = lazy(() => import('./pages/History'));
 const Favourites = lazy(() => import('./pages/Favourites'));
 const Settings = lazy(() => import('./pages/Settings'));
+const Credits = lazy(() => import('./pages/Credits'));
+const AdminPayments = lazy(() => import('./pages/admin/AdminPayments'));
 const Privacy = lazy(() => import('./pages/Privacy'));
 const NotFound = lazy(() => import('./pages/NotFound'));
 const AdminLayout = lazy(() => import('./pages/admin/AdminLayout'));
@@ -59,6 +61,7 @@ export default function App() {
             <Route path="history" element={<RequireAuth><History /></RequireAuth>} />
             <Route path="favourites" element={<RequireAuth><Favourites /></RequireAuth>} />
             <Route path="settings" element={<RequireAuth><Settings /></RequireAuth>} />
+            <Route path="credits" element={<RequireAuth><Credits /></RequireAuth>} />
           </Route>
           <Route path="/admin" element={<RequireAdmin><AdminLayout /></RequireAdmin>}>
             <Route index element={<AdminOverview />} />
@@ -67,6 +70,7 @@ export default function App() {
             <Route path="categories" element={<AdminCategories />} />
             <Route path="settings" element={<AdminSettings />} />
             <Route path="reports" element={<AdminReports />} />
+            <Route path="payments" element={<AdminPayments />} />
           </Route>
           <Route path="/home" element={<Navigate to="/" replace />} />
           <Route path="*" element={<NotFound />} />

@@ -1,0 +1,32 @@
+{
+  "version": "4",
+  "specifiers": {
+    "jsr:@std/encoding@1": "1.0.11"
+  },
+  "jsr": {
+    "@std/encoding@1.0.11": {
+      "integrity": "e7cef2f0b3153bccc17431e7c864a1de03a4b6d9647389c43e08aaa775d37385"
+    }
+  },
+  "workspace": {
+    "packageJson": {
+      "dependencies": [
+        "npm:@mediapipe/tasks-vision@0.10.35",
+        "npm:@supabase/supabase-js@^2.120.0",
+        "npm:@tailwindcss/vite@^4.3.5",
+        "npm:@types/react-dom@^18.3.7",
+        "npm:@types/react@^18.3.32",
+        "npm:@vitejs/plugin-react@^4.7.0",
+        "npm:framer-motion@^11.18.2",
+        "npm:lucide-react@0.460",
+        "npm:react-dom@^18.3.1",
+        "npm:react-router-dom@^6.30.6",
+        "npm:react@^18.3.1",
+        "npm:tailwindcss@^4.3.5",
+        "npm:typescript@5.6",
+        "npm:vite-plugin-pwa@~0.21.2",
+        "npm:vite@^5.4.21"
+      ]
+    }
+  }
+}

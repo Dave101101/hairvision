@@ -103,6 +103,19 @@ Edit the catalogue in `scripts/catalog-source.mjs`, then run `npm run seed:sql` 
 
 ---
 
+## Credits & payments (Paystack)
+
+Users buy credit packs through Paystack. Each AI generation uses 1 credit, and a failed generation is refunded automatically. New users get 2 free credits, and admins generate free. Default packs are 10 for ₦800, 30 for ₦2,300 and 100 for ₦7,800. They're priced at the AI cost plus 25%, with Paystack's fee added on top. Edit them in **Admin → Settings**, which shows the profit per pack.
+
+Setup:
+1. Run `supabase/migrations/20261202000500_credits_billing.sql` (already included in `supabase/setup.sql`).
+2. Paystack dashboard: verify your business, add your bank account for settlements, and copy the **Secret key**.
+3. Supabase secret: `npx supabase secrets set PAYSTACK_SECRET_KEY=sk_test_xxx` (switch to `sk_live_` when ready).
+4. Paystack webhook URL: `https://<project-ref>.supabase.co/functions/v1/paystack-webhook`
+5. Deploy: `npx supabase functions deploy payments paystack-webhook hair-transform --no-verify-jwt`
+
+Security: balances can only change through a server-side function, never directly by users. Paystack payments are re-verified server-to-server, checked against the expected amount, and credited only once. Webhooks are verified with HMAC-SHA512.
+
 ## Cost: are any paid services required?
 
 | Service | Free? |

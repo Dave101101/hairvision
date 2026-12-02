@@ -4,3 +4,10 @@ project_id = "hairvision"
 [functions.hair-transform]
 # The function verifies the user's JWT itself (so it can return friendly JSON errors).
 verify_jwt = false
+
+[functions.payments]
+verify_jwt = false
+
+[functions.paystack-webhook]
+# Paystack calls this without a Supabase JWT; requests are authenticated by HMAC signature.
+verify_jwt = false
