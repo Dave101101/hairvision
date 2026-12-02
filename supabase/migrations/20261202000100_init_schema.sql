@@ -257,7 +257,7 @@ create policy "settings: admin write" on public.app_settings
   for all to authenticated using (public.is_admin()) with check (public.is_admin());
 
 insert into public.app_settings (key, value) values
-  ('watermark', '{"enabled": true, "text": "D³ — Dave the Developer", "opacity": 0.55, "scale": 0.026, "margin": 0.025, "color": "#ffffff", "shadow": true}'),
+  ('watermark', '{"enabled": true, "text": "D³ — Dave De Developer", "opacity": 0.55, "scale": 0.026, "margin": 0.025, "color": "#ffffff", "shadow": true}'),
   ('generation_limits', '{"daily_per_user": 10, "monthly_per_user": 100, "global_daily": 500}')
 on conflict (key) do nothing;
 

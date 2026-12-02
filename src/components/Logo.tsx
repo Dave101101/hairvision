@@ -25,7 +25,7 @@ export function Logo({ to = '/', compact = false }: { to?: string; compact?: boo
 export function D3Badge({ className = '' }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-1.5 text-xs text-muted ${className}`}>
-      Crafted by <span className="font-display font-semibold text-text">D³</span> — Dave the Developer
+      Crafted by <span className="font-display font-semibold text-text">D³</span> — Dave De Developer
     </span>
   );
 }
