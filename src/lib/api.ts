@@ -1,4 +1,4 @@
-import { FUNCTIONS_URL, supabase } from './supabase';
+import { FUNCTIONS_URL, SUPABASE_ANON_KEY, supabase } from './supabase';
 import type { GenerationLimits } from './types';
 
 export interface ProviderStatus {
@@ -33,7 +33,7 @@ async function call<T>(body: object): Promise<T> {
   try {
     res = await fetch(`${FUNCTIONS_URL}/hair-transform`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: import.meta.env.VITE_SUPABASE_ANON_KEY },
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY ?? '' },
       body: JSON.stringify(body),
     });
   } catch {
