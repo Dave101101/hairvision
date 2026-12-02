@@ -22,6 +22,8 @@ export function loadLandmarker(mode: 'IMAGE' | 'VIDEO'): Promise<FaceLandmarker>
           numFaces: 2,
           outputFaceBlendshapes: false,
         });
+      // iOS Safari's WebGL delegate can hang instead of failing, so use CPU there.
+      if (isIOS()) return await make('CPU');
       try {
         return await make('GPU');
       } catch {
@@ -31,6 +33,15 @@ export function loadLandmarker(mode: 'IMAGE' | 'VIDEO'): Promise<FaceLandmarker>
     cache[mode]!.catch(() => delete cache[mode]);
   }
   return cache[mode]!;
+}
+
+export function isIOS() {
+  if (typeof navigator === 'undefined') return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
+export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  return Promise.race([p, new Promise<never>((_, reject) => setTimeout(() => reject(new Error(message)), ms))]);
 }
 
 type P = { x: number; y: number };
@@ -163,9 +174,14 @@ export function averageBrightness(source: CanvasImageSource, w: number, h: numbe
   return sum / (data.length / 4);
 }
 
+/** Start downloading the model in the background (e.g. when the scanner page opens). */
+export function preloadLandmarker() {
+  loadLandmarker('IMAGE').catch(() => {});
+}
+
 /** Runs detection on a still image (uploaded or captured). */
 export async function analyseImage(img: HTMLImageElement | HTMLCanvasElement) {
-  const landmarker = await loadLandmarker('IMAGE');
+  const landmarker = await withTimeout(loadLandmarker('IMAGE'), 180_000, 'The face model is taking too long to download. Check your connection (Wi-Fi works best for the first scan) and try again.');
   const res = landmarker.detect(img);
   const w = img instanceof HTMLImageElement ? img.naturalWidth : img.width;
   const h = img instanceof HTMLImageElement ? img.naturalHeight : img.height;
