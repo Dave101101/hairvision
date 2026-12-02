@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "HairVision AI — premium AI hairstyle studio by D³ (Dave the Developer)",
+  "description": "HairVision AI — premium AI hairstyle studio by D³ (Dave De Developer)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

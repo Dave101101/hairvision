@@ -2,7 +2,7 @@
 
 A premium AI hairstyle studio. Users scan their faces, explore 131 hairstyles (with a strong focus on Nigerian and African styles), get explained compatibility scores, and generate AI hair and colour transformations that preserve their identity.
 
-**Crafted by D³ — Dave the Developer.**
+**Crafted by D³ — Dave De Developer.**
 
 | Layer | Tech |
 |---|---|
