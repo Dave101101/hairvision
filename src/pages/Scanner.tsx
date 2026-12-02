@@ -9,7 +9,7 @@ import { Button, PageHeader } from '@/components/ui';
 import { useAppData } from '@/context/AppDataContext';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { analyseImage, SHAPE_INFO } from '@/lib/faceAnalysis';
+import { analyseImage, preloadLandmarker, SHAPE_INFO } from '@/lib/faceAnalysis';
 import { ACCEPTED_IMAGE_TYPES, fileToImage, loadImage, resizeToDataUrl } from '@/lib/image';
 import { FACE_SHAPES, type FaceScan } from '@/lib/types';
 import { cn } from '@/lib/cn';
@@ -27,11 +27,15 @@ export default function Scanner() {
   const toast = useToast();
   const navigate = useNavigate();
   const consent = useFaceConsent();
+  const [slow, setSlow] = useState(false);
+  useEffect(() => { preloadLandmarker(); }, []);
 
   const analyse = async (dataUrl: string) => {
     setPhotoLocal(dataUrl);
     setStage('analysing');
     setError(null);
+    setSlow(false);
+    const slowTimer = setTimeout(() => setSlow(true), 12000);
     try {
       const img = await loadImage(dataUrl);
       const res = await analyseImage(img);
@@ -43,8 +47,10 @@ export default function Scanner() {
       const { error: saveErr } = await saveScan(s);
       if (saveErr) toast('Scan complete, but it could not be saved: ' + saveErr, 'error');
     } catch (e) {
-      setError('The face scanner could not load. Check your connection and try again. (' + (e as Error).message + ')');
+      setError((e as Error).message.includes('too long') ? (e as Error).message : 'The face scanner could not load. Check your connection and try again. (' + (e as Error).message + ')');
       setStage('choose');
+    } finally {
+      clearTimeout(slowTimer);
     }
   };
 
@@ -89,7 +95,8 @@ export default function Scanner() {
           {photo && <img src={photo} alt="" className="size-40 rounded-full object-cover opacity-70" />}
           <Loader2 className="size-8 animate-spin text-accent" />
           <p className="font-display text-xl">Mapping 478 facial landmarks…</p>
-          <p className="text-sm text-muted">The first scan downloads the face model (~4 MB).</p>
+          <p className="text-sm text-muted">{slow ? 'Still downloading the face scanner (~13 MB, first time only). On mobile data this can take a minute or two — Wi-Fi is faster.' : 'The first scan downloads the face scanner (~13 MB). After that it’s instant.'}</p>
+          {slow && <Button variant="ghost" size="sm" onClick={() => setStage('choose')}>Cancel</Button>}
         </div>
       )}
 
