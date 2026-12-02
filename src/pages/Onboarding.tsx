@@ -51,7 +51,7 @@ export default function Onboarding() {
   const next = () => (step < STEPS.length - 1 ? setStep(step + 1) : finish());
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 py-6 sm:px-6">
+    <div className="safe-top safe-x mx-auto flex min-h-dvh max-w-2xl flex-col px-4 py-6 sm:px-6">
       <div className="flex items-center justify-between"><Logo to="/" /><button onClick={finish} className="text-sm font-semibold text-muted hover:text-text">Skip for now</button></div>
       <div className="mt-8 flex gap-1.5">{STEPS.map((s, i) => <div key={s} className={cn('h-1 flex-1 rounded-full transition', i <= step ? 'gold-bg' : 'bg-line')} />)}</div>
       <p className="mt-3 text-xs font-semibold uppercase tracking-[.2em] text-muted">Step {step + 1} of {STEPS.length} · {STEPS[step]}</p>

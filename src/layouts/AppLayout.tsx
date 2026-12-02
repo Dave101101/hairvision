@@ -24,7 +24,7 @@ export function AppLayout() {
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[260px_1fr]">
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/50 p-5 md:flex">
+      <aside className="safe-top sticky top-0 hidden h-dvh flex-col border-r border-line bg-surface/50 p-5 md:flex">
         <Logo to="/app" />
         <nav className="mt-8 flex flex-1 flex-col gap-1">
           {NAV.map(({ to, label, icon: I, end }) => (
@@ -54,15 +54,17 @@ export function AppLayout() {
 
       <div className="min-w-0">
         {/* Mobile top bar */}
-        <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line/60 bg-bg/80 px-4 backdrop-blur-xl md:hidden">
+        <header className="safe-top sticky top-0 z-40 border-b border-line/60 bg-bg/80 backdrop-blur-xl md:hidden">
+          <div className="safe-x flex h-14 items-center justify-between px-4">
           <Logo to="/app" />
           <div className="flex items-center gap-2">
             {isAdmin && <NavLink to="/admin" aria-label="Admin" className="grid size-10 place-items-center rounded-xl border border-line text-accent"><Shield className="size-4" /></NavLink>}
             <NavLink to={user ? '/app/settings' : '/auth'} aria-label={user ? 'Settings' : 'Sign in'} className="grid size-10 place-items-center rounded-xl border border-line text-muted">{user ? <Settings className="size-4" /> : <LogIn className="size-4" />}</NavLink>
             <ThemeToggle />
           </div>
+          </div>
         </header>
-        <main className="mx-auto max-w-6xl px-4 pb-28 pt-6 sm:px-6 md:pb-12 md:pt-10">
+        <main className="safe-x mx-auto max-w-6xl px-4 pb-[calc(7rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 md:pb-12 md:pt-10">
           <Outlet />
         </main>
         {/* Mobile bottom tabs */}
