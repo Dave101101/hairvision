@@ -1,0 +1,6 @@
+# Minimal Supabase CLI config for HairVision AI.
+project_id = "hairvision"
+
+[functions.hair-transform]
+# The function verifies the user's JWT itself (so it can return friendly JSON errors).
+verify_jwt = false
