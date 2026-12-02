@@ -118,7 +118,7 @@ export interface GenerationLimits {
 
 export const DEFAULT_WATERMARK: WatermarkSettings = {
   enabled: true,
-  text: 'D³ — Dave the Developer',
+  text: 'D³ — Dave De Developer',
   opacity: 0.55,
   scale: 0.026,
   margin: 0.025,
