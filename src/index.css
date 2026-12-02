@@ -44,7 +44,8 @@
 }
 
 @layer base {
-  html { -webkit-tap-highlight-color: transparent; }
+  html { -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  html, body { overflow-x: clip; }
   body {
     @apply bg-bg text-text font-sans antialiased;
     font-feature-settings: "ss01", "cv11";
@@ -65,7 +66,7 @@
   .card { @apply rounded-3xl border border-line bg-surface; }
   .chip { @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface-2/60 px-2.5 py-1 text-xs font-medium text-muted; }
   .input {
-    @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-sm text-text placeholder:text-muted/70 outline-none transition focus:border-accent focus:ring-4 focus:ring-[var(--glow)];
+    @apply w-full rounded-2xl border border-line bg-surface px-4 py-3 text-base sm:text-sm text-text placeholder:text-muted/70 outline-none transition focus:border-accent focus:ring-4 focus:ring-[var(--glow)];
   }
   .label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-muted; }
   .grain::after {
@@ -75,6 +76,9 @@
   .no-scrollbar::-webkit-scrollbar { display: none; }
   .no-scrollbar { scrollbar-width: none; }
   .safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 0.5rem); }
+  /* iPhone notch / Dynamic Island: keep sticky headers below the status bar */
+  .safe-top { padding-top: env(safe-area-inset-top); }
+  .safe-x { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
 }
 
 @keyframes scanline { 0% { transform: translateY(-10%); } 100% { transform: translateY(1100%); } }

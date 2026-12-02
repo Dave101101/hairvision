@@ -16,7 +16,7 @@ const NAV = [
 export default function AdminLayout() {
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
+      <header className="safe-top safe-x sticky top-0 z-40 border-b border-line bg-bg/85 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <div className="flex items-center gap-3"><Logo to="/admin" /><span className="rounded-full gold-bg px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#1a120b]">Admin</span></div>
           <div className="flex items-center gap-2">

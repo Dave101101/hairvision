@@ -58,7 +58,7 @@ export default function Catalog() {
         subtitle={`${results.length} of ${hairstyles.length} styles${catalogSource === 'offline' && !catalogLoading ? ' · offline catalogue' : ''}`}
         actions={<Segmented value={catalog} onChange={(v) => set('catalog', v)} options={[{ value: 'all', label: 'All' }, { value: 'men', label: 'Men' }, { value: 'women', label: 'Women' }]} />} />
 
-      <div className="sticky top-14 z-30 -mx-4 space-y-3 bg-bg/90 px-4 py-3 backdrop-blur-xl md:top-0 md:mx-0 md:px-0">
+      <div className="sticky top-[calc(3.5rem+env(safe-area-inset-top))] z-30 -mx-4 space-y-3 bg-bg/90 px-4 py-3 backdrop-blur-xl md:top-0 md:mx-0 md:px-0">
         <div className="flex gap-2">
           <label className="relative flex-1">
             <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" />

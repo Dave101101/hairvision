@@ -8,7 +8,7 @@ export function PublicLayout() {
   const { user } = useAuth();
   return (
     <div className="min-h-dvh">
-      <header className="sticky top-0 z-40 border-b border-line/60 bg-bg/75 backdrop-blur-xl">
+      <header className="safe-top safe-x sticky top-0 z-40 border-b border-line/60 bg-bg/75 backdrop-blur-xl">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6">
           <Logo />
           <nav className="hidden items-center gap-7 text-sm font-medium text-muted md:flex">
