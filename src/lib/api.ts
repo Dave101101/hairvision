@@ -8,7 +8,10 @@ export interface ProviderStatus {
   configured: boolean;
   missing: string[];
   usage: { today: number; month: number; limits: GenerationLimits };
+  credits?: CreditsInfo;
 }
+
+export interface CreditsInfo { enabled: boolean; charged: boolean; balance: number }
 
 export interface GenerateResult {
   id: string;
@@ -19,29 +22,30 @@ export interface GenerateResult {
   model: string;
   durationMs: number;
   usage: { today: number; month: number; limits: GenerationLimits };
+  credits?: CreditsInfo;
 }
 
 export class ApiError extends Error {
   constructor(message: string, public code?: string, public retryable = false, public status = 0) { super(message); }
 }
 
-async function call<T>(body: object): Promise<T> {
+async function call<T>(body: object, fn = 'hair-transform'): Promise<T> {
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new ApiError('Please sign in first.', 'UNAUTHENTICATED');
   let res: Response;
   try {
-    res = await fetch(`${FUNCTIONS_URL}/hair-transform`, {
+    res = await fetch(`${FUNCTIONS_URL}/${fn}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}`, apikey: SUPABASE_ANON_KEY ?? '' },
       body: JSON.stringify(body),
     });
   } catch {
-    throw new ApiError('Could not reach the HairVision server. Check your connection, or ask the admin to deploy the "hair-transform" edge function.', 'NETWORK', true);
+    throw new ApiError(`Could not reach the HairVision server. Check your connection, or ask the admin to deploy the "${fn}" edge function.`, 'NETWORK', true);
   }
   const json = await res.json().catch(() => ({}));
   if (!res.ok) {
-    if (res.status === 404) throw new ApiError('The AI service is not deployed yet. An administrator needs to deploy the "hair-transform" edge function.', 'FUNCTION_NOT_DEPLOYED', false, 404);
+    if (res.status === 404) throw new ApiError('This service is not deployed yet. An administrator needs to deploy the "${fn}" edge function.', 'FUNCTION_NOT_DEPLOYED', false, 404);
     throw new ApiError(json.error ?? `Request failed (${res.status})`, json.code, json.retryable ?? res.status >= 500, res.status);
   }
   return json as T;
@@ -60,4 +64,21 @@ export const generateTransformation = (input: { image: string; hairstyleId?: str
 export async function signedUrl(bucket: string, path: string, expires = 3600) {
   const { data } = await supabase.storage.from(bucket).createSignedUrl(path, expires);
   return data?.signedUrl ?? null;
+}
+
+// ── Credits / Paystack ────────────────────────────────────────────────────────
+export interface CreditPack { id: string; name: string; credits: number; price_ngn: number; badge?: string }
+export interface PacksResponse { enabled: boolean; configured: boolean; currency: string; packs: CreditPack[]; balance: number }
+
+export const getPacks = () => call<PacksResponse>({ action: 'packs' }, 'payments');
+export const startPayment = (packId: string) =>
+  call<{ authorizationUrl: string; reference: string }>({ action: 'init', packId, callbackUrl: `${location.origin}/app/credits` }, 'payments');
+export async function verifyPayment(reference: string) {
+  // 202 = still pending; treat as a normal response
+  try {
+    return await call<{ ok: boolean; status: string; credits?: number; balance: number; message?: string }>({ action: 'verify', reference }, 'payments');
+  } catch (e) {
+    if ((e as ApiError).status === 202) return { ok: false, status: 'pending', balance: 0 };
+    throw e;
+  }
 }

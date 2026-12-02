@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Activity, AlertTriangle, CheckCircle2, Clock, Flag, Heart, ScanFace, Scissors, Users, Wand2 } from 'lucide-react';
+import { Activity, AlertTriangle, Banknote, CheckCircle2, Clock, Flag, Heart, ScanFace, Scissors, Users, Wand2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { getProviderStatus, type ProviderStatus } from '@/lib/api';
 import { PageHeader, Spinner } from '@/components/ui';
@@ -17,10 +17,12 @@ export default function AdminOverview() {
   const [err, setErr] = useState<string | null>(null);
   const [provider, setProvider] = useState<ProviderStatus | null>(null);
   const [providerErr, setProviderErr] = useState<string | null>(null);
+  const [billing, setBilling] = useState<{ revenue_kobo_total: number; revenue_kobo_30d: number; payments_success: number; credits_used: number } | null>(null);
 
   useEffect(() => {
     supabase.rpc('admin_stats').then(({ data, error }) => (error ? setErr(error.message) : setStats(data)));
     getProviderStatus().then(setProvider).catch((e) => setProviderErr(e.message));
+    supabase.rpc('admin_billing_stats').then(({ data }) => data && setBilling(data));
   }, []);
 
   if (err) return <p className="text-rose">{err}</p>;
@@ -39,6 +41,7 @@ export default function AdminOverview() {
         <Kpi icon={<ScanFace />} label="Face scans" value={stats.scans_total} />
         <Kpi icon={<Heart />} label="Favourites" value={stats.favourites_total} />
         <Kpi icon={<Scissors />} label="Active hairstyles" value={stats.hairstyles_active} />
+        {billing && <Link to="/admin/payments" className="col-span-2 lg:col-span-4"><Kpi icon={<Banknote />} label="Revenue" value={'₦' + (billing.revenue_kobo_total / 100).toLocaleString('en-NG')} sub={`₦${(billing.revenue_kobo_30d / 100).toLocaleString('en-NG')} last 30 days · ${billing.payments_success} payments · ${billing.credits_used} credits used`} /></Link>}
         <Link to="/admin/reports"><Kpi icon={<Flag />} label="Open reports" value={stats.open_reports} alert={stats.open_reports > 0} /></Link>
       </div>
 

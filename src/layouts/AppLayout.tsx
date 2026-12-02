@@ -1,8 +1,9 @@
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
-import { Clock, Heart, Home, LayoutGrid, LogIn, LogOut, Palette, ScanFace, Settings, Shield, Sparkles, Wand2 } from 'lucide-react';
+import { Clock, Coins, Heart, Home, LayoutGrid, LogIn, LogOut, Palette, ScanFace, Settings, Shield, Sparkles, Wand2 } from 'lucide-react';
 import { Logo, D3Badge } from '@/components/Logo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { useAuth } from '@/context/AuthContext';
+import { useAppData } from '@/context/AppDataContext';
 import { cn } from '@/lib/cn';
 
 const NAV = [
@@ -14,6 +15,7 @@ const NAV = [
   { to: '/app/recommendations', label: 'For you', icon: Sparkles },
   { to: '/app/favourites', label: 'Favourites', icon: Heart },
   { to: '/app/history', label: 'History', icon: Clock },
+  { to: '/app/credits', label: 'Credits', icon: Coins },
   { to: '/app/settings', label: 'Settings', icon: Settings },
 ];
 const MOBILE = ['/app', '/app/styles', '/app/studio', '/app/scan', '/app/history'];
@@ -21,6 +23,7 @@ const MOBILE = ['/app', '/app/styles', '/app/studio', '/app/scan', '/app/history
 export function AppLayout() {
   const { user, profile, isAdmin, signOut } = useAuth();
   const navigate = useNavigate();
+  const { credits } = useAppData();
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[260px_1fr]">
       {/* Desktop sidebar */}
@@ -30,6 +33,7 @@ export function AppLayout() {
           {NAV.map(({ to, label, icon: I, end }) => (
             <NavLink key={to} to={to} end={end} className={({ isActive }) => cn('flex items-center gap-3 rounded-2xl px-3.5 py-2.5 text-sm font-semibold transition', isActive ? 'bg-text text-bg' : 'text-muted hover:bg-surface-2 hover:text-text')}>
               <I className="size-[18px]" />{label}
+              {to === '/app/credits' && credits !== null && <span className="ml-auto rounded-full gold-bg px-2 py-0.5 text-xs font-bold text-[#1a120b]">{credits}</span>}
             </NavLink>
           ))}
           {isAdmin && (
@@ -58,6 +62,7 @@ export function AppLayout() {
           <div className="safe-x flex h-14 items-center justify-between px-4">
           <Logo to="/app" />
           <div className="flex items-center gap-2">
+            {user && credits !== null && <NavLink to="/app/credits" aria-label={`${credits} credits`} className="flex h-10 items-center gap-1 rounded-xl border border-line px-2.5 text-sm font-bold"><Coins className="size-4 text-accent" />{credits}</NavLink>}
             {isAdmin && <NavLink to="/admin" aria-label="Admin" className="grid size-10 place-items-center rounded-xl border border-line text-accent"><Shield className="size-4" /></NavLink>}
             <NavLink to={user ? '/app/settings' : '/auth'} aria-label={user ? 'Settings' : 'Sign in'} className="grid size-10 place-items-center rounded-xl border border-line text-muted">{user ? <Settings className="size-4" /> : <LogIn className="size-4" />}</NavLink>
             <ThemeToggle />

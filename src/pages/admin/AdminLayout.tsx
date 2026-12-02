@@ -1,5 +1,5 @@
 import { NavLink, Outlet } from 'react-router-dom';
-import { ArrowLeft, Flag, FolderTree, LayoutDashboard, Scissors, SlidersHorizontal, Users } from 'lucide-react';
+import { ArrowLeft, Banknote, Flag, FolderTree, LayoutDashboard, Scissors, SlidersHorizontal, Users } from 'lucide-react';
 import { Logo } from '@/components/Logo';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { cn } from '@/lib/cn';
@@ -9,6 +9,7 @@ const NAV = [
   { to: '/admin/users', label: 'Users', icon: Users },
   { to: '/admin/hairstyles', label: 'Hairstyles', icon: Scissors },
   { to: '/admin/categories', label: 'Categories', icon: FolderTree },
+  { to: '/admin/payments', label: 'Payments', icon: Banknote },
   { to: '/admin/reports', label: 'Reports', icon: Flag },
   { to: '/admin/settings', label: 'Settings', icon: SlidersHorizontal },
 ];

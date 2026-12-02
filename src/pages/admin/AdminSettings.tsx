@@ -7,6 +7,7 @@ import { useToast } from '@/context/ToastContext';
 import { Button, PageHeader, Toggle } from '@/components/ui';
 import { drawWatermark } from '@/lib/watermark';
 import { getProviderStatus, type ProviderStatus } from '@/lib/api';
+import { BillingSettings } from './BillingSettings';
 import { DEFAULT_WATERMARK, type GenerationLimits, type WatermarkSettings } from '@/lib/types';
 
 export default function AdminSettings() {
@@ -43,7 +44,9 @@ export default function AdminSettings() {
 
   return (
     <div className="space-y-6">
-      <PageHeader eyebrow="Admin" title="Settings" subtitle="Generation limits, D³ watermark and AI provider configuration." />
+      <PageHeader eyebrow="Admin" title="Settings" subtitle="Pricing & credits, generation limits, D³ watermark and AI provider configuration." />
+
+      <BillingSettings />
 
       <section className="card p-6">
         <h2 className="text-xl">Generation limits</h2>
