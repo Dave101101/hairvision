@@ -9,6 +9,8 @@ interface AuthState {
   profile: Profile | null;
   isAdmin: boolean;
   loading: boolean;
+  /** Set when the profile/roles tables can't be read (usually: setup SQL not run yet). */
+  dbError: string | null;
   refreshProfile: () => Promise<void>;
   updateProfile: (patch: Partial<Profile>) => Promise<{ error: string | null }>;
   signOut: () => Promise<void>;
@@ -21,6 +23,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [loading, setLoading] = useState(isSupabaseConfigured);
+  const [dbError, setDbError] = useState<string | null>(null);
 
   const loadProfile = useCallback(async (uid: string | undefined) => {
     if (!uid) {
@@ -28,16 +31,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsAdmin(false);
       return;
     }
-    const [{ data: p }, { data: roles }] = await Promise.all([
+    const [{ data: p, error: pErr }, { data: roles, error: rErr }] = await Promise.all([
       supabase.from('profiles').select('*').eq('id', uid).maybeSingle(),
       supabase.from('user_roles').select('role').eq('user_id', uid),
     ]);
     let prof = p as Profile | null;
-    if (!prof) {
+    let err = pErr?.message ?? rErr?.message ?? null;
+    if (!prof && !err) {
       // Trigger normally creates it; create defensively for users that pre-date the trigger.
-      const { data: created } = await supabase.from('profiles').insert({ id: uid }).select('*').single();
+      const { data: created, error: cErr } = await supabase.from('profiles').insert({ id: uid }).select('*').single();
       prof = created as Profile | null;
+      err = cErr?.message ?? null;
     }
+    setDbError(err);
     setProfile(prof);
     setIsAdmin(!!roles?.some((r) => r.role === 'admin'));
   }, []);
@@ -74,7 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   return (
-    <Ctx.Provider value={{ session, user: session?.user ?? null, profile, isAdmin, loading, refreshProfile, updateProfile, signOut }}>
+    <Ctx.Provider value={{ session, user: session?.user ?? null, profile, isAdmin, loading, dbError, refreshProfile, updateProfile, signOut }}>
       {children}
     </Ctx.Provider>
   );
