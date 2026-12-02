@@ -47,7 +47,13 @@ async function call<T>(body: object): Promise<T> {
   return json as T;
 }
 
-export const getProviderStatus = () => call<ProviderStatus>({ action: 'status' });
+export async function getProviderStatus(): Promise<ProviderStatus> {
+  const s = await call<Partial<ProviderStatus>>({ action: 'status' });
+  if (typeof s.configured !== 'boolean' || !s.usage?.limits) {
+    throw new ApiError('The AI service returned an unexpected response. Deploy the "hair-transform" edge function (see README).', 'FUNCTION_NOT_DEPLOYED');
+  }
+  return { ...s, missing: s.missing ?? [] } as ProviderStatus;
+}
 export const generateTransformation = (input: { image: string; hairstyleId?: string; colour?: { name: string; hex: string }; keepOriginal?: boolean }) =>
   call<GenerateResult>({ action: 'generate', ...input });
 

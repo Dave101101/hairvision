@@ -34,11 +34,12 @@ export function RequireAuth({ children }: { children: ReactNode }) {
 }
 
 export function RequireAdmin({ children }: { children: ReactNode }) {
-  const { user, loading, isAdmin, profile, dbError } = useAuth();
+  const { user, loading, isAdmin, profile, profileReady, dbError } = useAuth();
   const loc = useLocation();
   if (!isSupabaseConfigured) return <div className="mx-auto max-w-xl p-6"><SupabaseMissing /></div>;
   if (dbError) return <DatabaseNotReady error={dbError} />;
-  if (loading || (user && !profile)) return <div className="grid min-h-screen place-items-center"><Spinner className="size-7" /></div>;
+  if (loading || (user && !profileReady)) return <div className="grid min-h-screen place-items-center"><Spinner className="size-7" /></div>;
+  if (user && !profile) return <DatabaseNotReady error="Your profile could not be loaded." />;
   if (!user) return <Navigate to={`/auth?next=${encodeURIComponent(loc.pathname)}`} replace />;
   if (!isAdmin) {
     const sql = `insert into public.user_roles (user_id, role)\nselect id, 'admin' from auth.users where email = '${user.email}'\non conflict do nothing;`;
