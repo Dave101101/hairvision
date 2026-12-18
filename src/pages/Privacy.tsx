@@ -1,3 +1,5 @@
+export const CONTACT_EMAIL = 'ibukundavid552@gmail.com';
+
 export default function Privacy() {
   const items: [string, string][] = [
     ['Face scanning', 'Facial landmark detection runs entirely in your browser using Google MediaPipe. The photo used for scanning is not uploaded. Only the resulting measurements and estimated face shape are saved to your account, and only if you are signed in.'],
@@ -14,6 +16,13 @@ export default function Privacy() {
       <p className="mt-4 text-lg text-muted">Plain language, no surprises.</p>
       <div className="mt-10 space-y-4">
         {items.map(([t, d]) => <section key={t} className="card p-6"><h2 className="text-xl">{t}</h2><p className="mt-2 text-muted">{d}</p></section>)}
+        <section className="card p-6">
+          <h2 className="text-xl">Contact</h2>
+          <p className="mt-2 text-muted">
+            Questions about your photos or data, or want your account closed completely? Email{' '}
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-accent underline break-all">{CONTACT_EMAIL}</a>. We reply within a few days.
+          </p>
+        </section>
       </div>
     </main>
   );
