@@ -4,6 +4,8 @@ export interface EditRequest {
   imageBase64: string; // raw base64 (no data: prefix)
   mimeType: string; // image/jpeg | image/png | image/webp
   prompt: string;
+  /** Small copy (≤ 508px) for providers with input size limits. */
+  small?: { base64: string; mimeType: string; width: number; height: number };
 }
 
 export interface EditResult {

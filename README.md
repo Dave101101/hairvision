@@ -103,6 +103,10 @@ Edit the catalogue in `scripts/catalog-source.mjs`, then run `npm run seed:sql` 
 
 ---
 
+## Free AI option: Cloudflare Workers AI
+
+Set `AI_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (a token made from the **Workers AI** template) as Supabase secrets. It uses FLUX.2 [klein] for both try-ons and catalogue photos. The free Workers plan includes 10,000 neurons a day (about 90 images, reset at 00:00 UTC) with no card. Quality is good but likeness is less exact than Gemini, because the model sees a 508px copy of the photo.
+
 ## AI catalogue photos
 
 Admin → Hairstyles → **AI photos** walks through the catalogue one style at a time: the `hair-transform` function (action `preview`, admins only, no credits charged) asks the AI provider for a 4:5 studio portrait of a fictional model wearing the style, the browser compresses it to WebP (~80 KB) and stores it in the public `hairstyle-images` bucket. Keep the page open while it runs; *Stop* and *Continue* are safe. Single styles can be redone from the hairstyle editor (**AI photo** button).

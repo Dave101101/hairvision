@@ -1,5 +1,6 @@
 import { FUNCTIONS_URL, SUPABASE_ANON_KEY, supabase } from './supabase';
 import type { GenerationLimits } from './types';
+import { loadImage, resizeToDataUrl } from './image';
 
 export interface ProviderStatus {
   provider: string;
@@ -58,8 +59,16 @@ export async function getProviderStatus(): Promise<ProviderStatus> {
   }
   return { ...s, missing: s.missing ?? [] } as ProviderStatus;
 }
-export const generateTransformation = (input: { image: string; hairstyleId?: string; colour?: { name: string; hex: string }; keepOriginal?: boolean }) =>
-  call<GenerateResult>({ action: 'generate', ...input });
+export async function generateTransformation(input: { image: string; hairstyleId?: string; colour?: { name: string; hex: string }; keepOriginal?: boolean }) {
+  // Some AI models only accept small reference images, so a ≤508px copy is sent too.
+  let imageSmall: { data: string; width: number; height: number } | undefined;
+  try {
+    const img = await loadImage(input.image);
+    const s = Math.min(1, 508 / Math.max(img.naturalWidth, img.naturalHeight));
+    imageSmall = { data: resizeToDataUrl(img as HTMLImageElement & { width: number; height: number }, 508, 'image/jpeg', 0.9), width: Math.round(img.naturalWidth * s), height: Math.round(img.naturalHeight * s) };
+  } catch { /* the main image is still sent */ }
+  return call<GenerateResult>({ action: 'generate', ...input, imageSmall });
+}
 
 /** Admin only: AI-made catalogue photo for a hairstyle, returned as a data URL (not saved). */
 export const createStylePhoto = (hairstyleId: string) => call<{ image: string; model: string }>({ action: 'preview', hairstyleId });

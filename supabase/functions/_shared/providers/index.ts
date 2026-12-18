@@ -1,10 +1,12 @@
 import { ImageEditProvider } from './types.ts';
 import { geminiProvider } from './gemini.ts';
 import { replicateProvider } from './replicate.ts';
+import { cloudflareProvider } from './cloudflare.ts';
 
 const registry: Record<string, () => ImageEditProvider> = {
   gemini: geminiProvider,
   replicate: replicateProvider,
+  cloudflare: cloudflareProvider,
 };
 
 export const providerIds = Object.keys(registry);

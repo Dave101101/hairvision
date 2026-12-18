@@ -123,6 +123,14 @@ Deno.serve(async (req) => {
   const [, mimeType, imageBase64] = match;
   if (imageBase64.length * 0.75 > MAX_IMAGE_BYTES) return json({ error: 'Photo is too large (max 8 MB).' }, 413);
 
+  let small: { base64: string; mimeType: string; width: number; height: number } | undefined;
+  const sm = typeof body.imageSmall?.data === 'string' ? body.imageSmall.data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/) : null;
+  if (sm && sm[2].length * 0.75 < 1024 * 1024) {
+    const width = Math.min(512, Math.max(16, Number(body.imageSmall.width) || 0));
+    const height = Math.min(512, Math.max(16, Number(body.imageSmall.height) || 0));
+    small = { mimeType: sm[1], base64: sm[2], width, height };
+  }
+
   let style = null;
   if (body.hairstyleId) {
     const { data } = await admin.from('hairstyles')
@@ -172,7 +180,7 @@ Deno.serve(async (req) => {
   const timeout = setTimeout(() => controller.abort(), 140_000);
   try {
     const prompt = buildPrompt(style, colour);
-    const result = await provider.edit({ imageBase64, mimeType, prompt }, controller.signal);
+    const result = await provider.edit({ imageBase64, mimeType, prompt, small }, controller.signal);
     const ext = result.mimeType.includes('jpeg') ? 'jpg' : result.mimeType.includes('webp') ? 'webp' : 'png';
     const resultPath = `${user.id}/${gen.id}.${ext}`;
     const up = await admin.storage.from('generations').upload(resultPath, result.bytes, { contentType: result.mimeType, upsert: true });

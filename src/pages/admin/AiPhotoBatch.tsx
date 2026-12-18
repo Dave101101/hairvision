@@ -76,7 +76,7 @@ export function AiPhotoBatch({ styles, onChanged }: { styles: Hairstyle[]; onCha
             break;
           } catch (e) {
             const err = e as ApiError;
-            if (['PROVIDER_NOT_CONFIGURED', 'FUNCTION_NOT_DEPLOYED', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(err.code ?? '') || err.status === 503) {
+            if (['PROVIDER_NOT_CONFIGURED', 'FUNCTION_NOT_DEPLOYED', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(err.code ?? '') || err.status === 503 || (err.status === 429 && !err.retryable)) {
               setFatal(err.message);
               stopRef.current = true;
               break;
@@ -122,7 +122,8 @@ export function AiPhotoBatch({ styles, onChanged }: { styles: Hairstyle[]; onCha
           ]} />
           {scope === 'all' && <p className="text-xs text-rose">“All styles” also replaces photos you uploaded yourself.</p>}
           <div className="rounded-2xl bg-surface-2 p-4 text-sm">
-            <b>{queue.length}</b> style{queue.length === 1 ? '' : 's'} to do · about <b>${costUsd.toFixed(2)}</b> (≈ ₦{Math.round(costUsd * USD_TO_NGN).toLocaleString()}) on your AI key
+            <b>{queue.length}</b> style{queue.length === 1 ? '' : 's'} to do · about <b>${costUsd.toFixed(2)}</b> (≈ ₦{Math.round(costUsd * USD_TO_NGN).toLocaleString()}) on a paid AI key
+            <span className="mt-1 block text-xs text-muted">Using Cloudflare’s free plan? It’s free — about 90 photos a day. If it stops, press Continue the next day.</span>
           </div>
         </div>
       )}

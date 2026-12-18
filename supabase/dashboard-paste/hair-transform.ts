@@ -23,6 +23,8 @@ interface EditRequest {
   imageBase64: string; // raw base64 (no data: prefix)
   mimeType: string; // image/jpeg | image/png | image/webp
   prompt: string;
+  /** Small copy (≤ 508px) for providers with input size limits. */
+  small?: { base64: string; mimeType: string; width: number; height: number };
 }
 
 interface EditResult {
@@ -160,10 +162,80 @@ function replicateProvider(): ImageEditProvider {
   }
 }
 
+// ── _shared/providers/cloudflare.ts ──
+// Cloudflare Workers AI — FLUX.2 [klein] (image generation + editing).
+// Free plan: 10,000 neurons/day (≈ 90 images), no card needed.
+// Docs: https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/
+function cloudflareProvider(): ImageEditProvider {
+  const account = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
+  const token = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
+  const model = Deno.env.get('CLOUDFLARE_MODEL') || '@cf/black-forest-labs/flux-2-klein-4b';
+
+  async function run(form: FormData, signal: AbortSignal): Promise<EditResult> {
+    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
+      method: 'POST',
+      signal,
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok || json?.success === false) {
+      const msg = json?.errors?.map((e: { message: string }) => e.message).join('; ') || `Cloudflare error ${res.status}`;
+      console.error('Cloudflare AI error:', res.status, msg);
+      if (res.status === 429 || /neuron|daily|limit|quota/i.test(msg)) {
+        throw new ProviderError('Today’s free AI allowance has been used up. It resets every day at 1am (Nigeria time). Please try again tomorrow.', 429, false);
+      }
+      if (res.status === 401 || res.status === 403) throw new ProviderError('The AI service is not set up correctly. (Admin: check CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.)', 503, false);
+      throw new ProviderError('The AI service could not create this image. Please try again.', 502, true);
+    }
+    const b64: string | undefined = json?.result?.image ?? json?.image;
+    if (!b64) throw new ProviderError('The AI service returned no image. Please try again.', 502, true);
+    const mimeType = b64.startsWith('/9j/') ? 'image/jpeg' : b64.startsWith('UklG') ? 'image/webp' : 'image/png';
+    return { bytes: decodeBase64(b64), mimeType, model };
+  }
+
+  // Output size: long edge 1024, both sides multiples of 16.
+  const dims = (w: number, h: number) => {
+    const s = 1024 / Math.max(w, h);
+    const r = (n: number) => Math.max(256, Math.round((n * s) / 16) * 16);
+    return [r(w), r(h)];
+  };
+
+  return {
+    id: 'cloudflare',
+    label: 'Cloudflare Workers AI',
+    model,
+    isConfigured: () => account.length > 0 && token.length > 0,
+    missingConfig: () => [...(account ? [] : ['CLOUDFLARE_ACCOUNT_ID']), ...(token ? [] : ['CLOUDFLARE_API_TOKEN'])],
+    edit(req: EditRequest, signal: AbortSignal) {
+      // FLUX.2 [klein] needs reference images under 512×512, so the app sends a small copy.
+      const src = req.small;
+      if (!src) throw new ProviderError('Please update the app (refresh the page) and try again.', 400, false);
+      const [w, h] = dims(src.width, src.height);
+      const form = new FormData();
+      form.append('prompt', `Edit image 0. ${req.prompt}`);
+      form.append('input_image_0', new Blob([decodeBase64(src.base64)], { type: src.mimeType }), 'photo.jpg');
+      form.append('width', String(w));
+      form.append('height', String(h));
+      return run(form, signal);
+    },
+    generate(prompt: string, aspectRatio: string, signal: AbortSignal) {
+      const [aw, ah] = aspectRatio.split(':').map(Number);
+      const [w, h] = dims(aw || 1, ah || 1);
+      const form = new FormData();
+      form.append('prompt', prompt);
+      form.append('width', String(w));
+      form.append('height', String(h));
+      return run(form, signal);
+    },
+  };
+}
+
 // ── _shared/providers/index.ts ──
 const registry: Record<string, () => ImageEditProvider> = {
   gemini: geminiProvider,
   replicate: replicateProvider,
+  cloudflare: cloudflareProvider,
 };
 
 const providerIds = Object.keys(registry);
@@ -418,6 +490,14 @@ Deno.serve(async (req) => {
   const [, mimeType, imageBase64] = match;
   if (imageBase64.length * 0.75 > MAX_IMAGE_BYTES) return json({ error: 'Photo is too large (max 8 MB).' }, 413);
 
+  let small: { base64: string; mimeType: string; width: number; height: number } | undefined;
+  const sm = typeof body.imageSmall?.data === 'string' ? body.imageSmall.data.match(/^data:(image\/(?:jpeg|png|webp));base64,(.+)$/) : null;
+  if (sm && sm[2].length * 0.75 < 1024 * 1024) {
+    const width = Math.min(512, Math.max(16, Number(body.imageSmall.width) || 0));
+    const height = Math.min(512, Math.max(16, Number(body.imageSmall.height) || 0));
+    small = { mimeType: sm[1], base64: sm[2], width, height };
+  }
+
   let style = null;
   if (body.hairstyleId) {
     const { data } = await admin.from('hairstyles')
@@ -467,7 +547,7 @@ Deno.serve(async (req) => {
   const timeout = setTimeout(() => controller.abort(), 140_000);
   try {
     const prompt = buildPrompt(style, colour);
-    const result = await provider.edit({ imageBase64, mimeType, prompt }, controller.signal);
+    const result = await provider.edit({ imageBase64, mimeType, prompt, small }, controller.signal);
     const ext = result.mimeType.includes('jpeg') ? 'jpg' : result.mimeType.includes('webp') ? 'webp' : 'png';
     const resultPath = `${user.id}/${gen.id}.${ext}`;
     const up = await admin.storage.from('generations').upload(resultPath, result.bytes, { contentType: result.mimeType, upsert: true });
