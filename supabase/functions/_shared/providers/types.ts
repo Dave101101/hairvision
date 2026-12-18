@@ -20,6 +20,8 @@ export interface ImageEditProvider {
   /** Human-readable reason shown to admins when not configured. */
   missingConfig(): string[];
   edit(req: EditRequest, signal: AbortSignal): Promise<EditResult>;
+  /** Text-to-image (used by admins to create catalogue preview photos). */
+  generate(prompt: string, aspectRatio: string, signal: AbortSignal): Promise<EditResult>;
 }
 
 export class ProviderError extends Error {

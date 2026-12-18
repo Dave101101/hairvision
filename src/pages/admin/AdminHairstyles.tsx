@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, ImagePlus, Pencil, Plus, Search, Star, Trash2 } from 'lucide-react';
+import { Eye, EyeOff, ImagePlus, Pencil, Plus, Search, Sparkles, Star, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { useAppData } from '@/context/AppDataContext';
 import { useToast } from '@/context/ToastContext';
@@ -9,6 +9,8 @@ import { StyleArt } from '@/components/StyleArt';
 import { dataUrlToBlob, fileToImage, resizeToDataUrl } from '@/lib/image';
 import { FACE_SHAPES, LENGTH_LABEL, MAINT_LABEL, TEXTURE_LABEL, type Category, type Hairstyle } from '@/lib/types';
 import { cn } from '@/lib/cn';
+import { createStylePhoto } from '@/lib/api';
+import { AiPhotoBatch, saveAiPhoto } from './AiPhotoBatch';
 
 const slugify = (s: string) => s.toLowerCase().normalize('NFKD').replace(/[^\w\s-]/g, '').replace(/[\s_/]+/g, '-').replace(/-+/g, '-').replace(/^-|-$/g, '');
 
@@ -22,6 +24,7 @@ export default function AdminHairstyles() {
   const [q, setQ] = useState('');
   const [catFilter, setCatFilter] = useState('');
   const [editing, setEditing] = useState<(Omit<Hairstyle, 'id'> & { id?: string }) | null>(null);
+  const [batchOpen, setBatchOpen] = useState(false);
 
   const load = useCallback(async () => {
     const [h, c] = await Promise.all([
@@ -54,7 +57,10 @@ export default function AdminHairstyles() {
   return (
     <div>
       <PageHeader eyebrow="Admin" title="Hairstyles" subtitle={rows ? `${rows.length} styles · ${rows.filter((r) => r.is_featured).length} featured · ${rows.filter((r) => !r.is_active).length} hidden` : undefined}
-        actions={<Button variant="gold" icon={<Plus className="size-4" />} onClick={() => setEditing({ ...EMPTY, category_id: cats[0]?.id ?? '' })}>Add hairstyle</Button>} />
+        actions={<div className="flex flex-wrap gap-2">
+          <Button variant="secondary" icon={<Sparkles className="size-4" />} onClick={() => setBatchOpen(true)} disabled={!rows}>AI photos</Button>
+          <Button variant="gold" icon={<Plus className="size-4" />} onClick={() => setEditing({ ...EMPTY, category_id: cats[0]?.id ?? '' })}>Add hairstyle</Button>
+        </div>} />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row">
         <label className="relative flex-1"><Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted" /><input className="input pl-10" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} /></label>
         <select className="input sm:w-64" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}><option value="">All categories</option>{cats.map((c) => <option key={c.id} value={c.id}>{c.name} ({c.catalog})</option>)}</select>
@@ -79,6 +85,9 @@ export default function AdminHairstyles() {
           {list.length === 0 && <p className="p-8 text-center text-sm text-muted">No hairstyles. If this is a new project, run the seed migration.</p>}
         </div>
       )}
+      <Modal open={batchOpen} onClose={() => setBatchOpen(false)} title="AI catalogue photos" wide>
+        {batchOpen && rows && <AiPhotoBatch styles={rows} onChanged={() => { load(); reloadCatalog(); }} />}
+      </Modal>
       <Modal open={!!editing} onClose={() => setEditing(null)} title={editing?.id ? 'Edit hairstyle' : 'New hairstyle'} wide>
         {editing && <Editor value={editing} cats={cats} onCancel={() => setEditing(null)} onSaved={(m) => { setEditing(null); after(m); }} />}
       </Modal>
@@ -96,6 +105,7 @@ function Editor({ value, cats, onCancel, onSaved }: { value: Omit<Hairstyle, 'id
   const [tags, setTags] = useState(value.tags.join(', '));
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const set = <K extends keyof typeof v>(k: K, val: (typeof v)[K]) => setV((x) => ({ ...x, [k]: val }));
 
@@ -109,6 +119,16 @@ function Editor({ value, cats, onCancel, onSaved }: { value: Omit<Hairstyle, 'id
       if (error) throw error;
       set('image_url', supabase.storage.from('hairstyle-images').getPublicUrl(path).data.publicUrl);
     } catch (e) { toast((e as Error).message, 'error'); } finally { setUploading(false); }
+  };
+
+  const aiPhoto = async () => {
+    if (!v.id) return;
+    setAiBusy(true);
+    try {
+      const { image } = await createStylePhoto(v.id);
+      set('image_url', await saveAiPhoto(v.slug || slugify(v.name), image));
+      toast('AI photo created. Tap “Save hairstyle” to keep it.', 'success');
+    } catch (e) { toast((e as Error).message, 'error'); } finally { setAiBusy(false); }
   };
 
   const save = async () => {
@@ -129,6 +149,7 @@ function Editor({ value, cats, onCancel, onSaved }: { value: Omit<Hairstyle, 'id
           <div className="aspect-[4/5] overflow-hidden rounded-2xl"><StyleArt style={{ ...v, id: 'preview', slug: v.slug || 'preview' } as Hairstyle} showBadge={false} /></div>
           <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
           <Button size="sm" variant="secondary" className="mt-2 w-full" loading={uploading} icon={<ImagePlus className="size-4" />} onClick={() => fileRef.current?.click()}>Photo</Button>
+          {v.id && <Button size="sm" variant="secondary" className="mt-2 w-full" loading={aiBusy} icon={<Sparkles className="size-4" />} onClick={aiPhoto}>AI photo</Button>}
           {v.image_url && <button onClick={() => set('image_url', null)} className="mt-1 w-full text-center text-xs text-muted underline">Remove photo</button>}
         </div>
         <div className="grid flex-1 gap-3 sm:grid-cols-2">

@@ -34,6 +34,7 @@ export default function StyleDetail() {
       <div className="grid gap-8 lg:grid-cols-[1fr_1.1fr]">
         <motion.div initial={{ opacity: 0, scale: 0.98 }} animate={{ opacity: 1, scale: 1 }} className="relative aspect-[4/5] overflow-hidden rounded-[2rem] shadow-xl lg:sticky lg:top-8">
           <StyleArt style={style} />
+          {style.image_url?.includes('/hairstyle-images/ai-') && <span className="absolute bottom-3 right-3 rounded-full bg-black/50 px-2.5 py-1 text-[10px] font-medium text-white/85 backdrop-blur">AI sample model</span>}
           {!style.image_url && <p className="absolute inset-x-4 bottom-4 rounded-2xl bg-black/45 p-3 text-xs text-white/80 backdrop-blur">Silhouette illustration. A reference photograph can be added by an administrator.</p>}
         </motion.div>
         <div className="space-y-6">

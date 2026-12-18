@@ -61,6 +61,9 @@ export async function getProviderStatus(): Promise<ProviderStatus> {
 export const generateTransformation = (input: { image: string; hairstyleId?: string; colour?: { name: string; hex: string }; keepOriginal?: boolean }) =>
   call<GenerateResult>({ action: 'generate', ...input });
 
+/** Admin only: AI-made catalogue photo for a hairstyle, returned as a data URL (not saved). */
+export const createStylePhoto = (hairstyleId: string) => call<{ image: string; model: string }>({ action: 'preview', hairstyleId });
+
 export async function signedUrl(bucket: string, path: string, expires = 3600) {
   const { data } = await supabase.storage.from(bucket).createSignedUrl(path, expires);
   return data?.signedUrl ?? null;

@@ -42,3 +42,25 @@ export function buildPrompt(style: StyleForPrompt | null, colour: ColourForPromp
   parts.push(IDENTITY_RULES);
   return parts.join(' ');
 }
+
+export interface PreviewStyle extends StyleForPrompt {
+  catalog: 'men' | 'women' | 'unisex';
+}
+
+/** Catalogue preview photo: a fictional model wearing the style, studio lit, hair fully visible. */
+export function buildPreviewPrompt(style: PreviewStyle): string {
+  const person = style.catalog === 'men' ? 'a young adult Black African man' : style.catalog === 'women' ? 'a young adult Black African woman' : 'a young adult Black African person';
+  const parts = [
+    `Professional salon lookbook photograph of ${person} wearing the hairstyle "${style.name}": ${style.description}`,
+    `Hair length: ${LENGTH[style.length] ?? style.length}.`,
+  ];
+  if (style.texture !== 'any') parts.push(`Hair texture: ${style.texture}.`);
+  if (style.region) parts.push(`This is a style associated with ${style.region}; render it authentically and respectfully.`);
+  if (style.prompt_hint) parts.push(style.prompt_hint);
+  parts.push(
+    'Head-and-shoulders portrait, slight three-quarter angle so the shape of the cut and its sides are clearly visible. The entire hairstyle must be in frame and in sharp focus, it is the subject of the photo.',
+    'Soft warm studio lighting, plain warm dark brown seamless backdrop, simple neutral top, natural relaxed expression, realistic skin texture.',
+    'Photorealistic, high-end editorial quality, 85mm lens look. The person is fictional, not a celebrity. No text, logos, watermarks, borders or collage: a single photo.',
+  );
+  return parts.join(' ');
+}

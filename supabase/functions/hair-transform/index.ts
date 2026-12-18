@@ -2,6 +2,7 @@
 //
 // POST { action: "status" }   → provider configuration + caller's usage
 // POST { action: "generate", image, hairstyleId?, colour?, keepOriginal? }
+// POST { action: "preview", hairstyleId }   (admins only) → AI catalogue photo as a data URL
 //
 // API keys are read from Supabase secrets and never leave the server.
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -9,7 +10,8 @@ import { decodeBase64 } from 'jsr:@std/encoding@1/base64';
 import { corsHeaders, json } from '../_shared/cors.ts';
 import { getProvider } from '../_shared/providers/index.ts';
 import { ProviderError } from '../_shared/providers/types.ts';
-import { buildPrompt, ColourForPrompt } from '../_shared/prompts.ts';
+import { buildPreviewPrompt, buildPrompt, ColourForPrompt } from '../_shared/prompts.ts';
+import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 import { getBilling } from '../_shared/billing.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
@@ -68,6 +70,28 @@ Deno.serve(async (req) => {
       usage: { ...usage, limits },
       credits: { enabled: billing.enabled, charged: charge, balance },
     });
+  }
+
+  if (body.action === 'preview') {
+    if (!isAdmin) return json({ error: 'Only administrators can create catalogue photos.', code: 'FORBIDDEN' }, 403);
+    if (!provider.isConfigured()) return json({ error: `The AI provider is not configured. Set ${provider.missingConfig().join(', ')} as a Supabase secret.`, code: 'PROVIDER_NOT_CONFIGURED' }, 503);
+    const { data: style } = await admin.from('hairstyles')
+      .select('id, name, description, length, texture, tags, region, prompt_hint, catalog')
+      .eq('id', String(body.hairstyleId ?? '')).maybeSingle();
+    if (!style) return json({ error: 'Hairstyle not found.' }, 404);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 140_000);
+    try {
+      const result = await provider.generate(buildPreviewPrompt(style), '4:5', controller.signal);
+      return json({ image: `data:${result.mimeType};base64,${encodeBase64(result.bytes)}`, model: result.model });
+    } catch (e) {
+      const err = e as Error;
+      const isAbort = err.name === 'AbortError';
+      const status = e instanceof ProviderError ? e.status : isAbort ? 504 : 500;
+      return json({ error: isAbort ? 'The AI provider took too long to respond.' : err.message, code: 'GENERATION_FAILED', retryable: e instanceof ProviderError ? e.retryable : true }, status);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   if (body.action !== 'generate') return json({ error: 'Unknown action' }, 400);

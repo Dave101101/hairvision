@@ -13,19 +13,21 @@ export function replicateProvider(): ImageEditProvider {
     model,
     isConfigured: () => token.length > 0,
     missingConfig: () => (token ? [] : ['REPLICATE_API_TOKEN']),
-    async edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
+    edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
+      return run({ prompt: req.prompt, input_image: `data:${req.mimeType};base64,${req.imageBase64}`, aspect_ratio: 'match_input_image' }, signal);
+    },
+    generate(prompt: string, aspectRatio: string, signal: AbortSignal): Promise<EditResult> {
+      return run({ prompt, aspect_ratio: aspectRatio }, signal);
+    },
+  };
+
+  async function run(input: Record<string, string>, signal: AbortSignal): Promise<EditResult> {
       const res = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
         method: 'POST',
         signal,
         headers: { ...headers, Prefer: 'wait=55' },
         body: JSON.stringify({
-          input: {
-            prompt: req.prompt,
-            input_image: `data:${req.mimeType};base64,${req.imageBase64}`,
-            output_format: 'png',
-            aspect_ratio: 'match_input_image',
-            safety_tolerance: 2,
-          },
+          input: { ...input, output_format: 'png', safety_tolerance: 2 },
         }),
       });
       let pred = await res.json().catch(() => ({}));
@@ -47,6 +49,5 @@ export function replicateProvider(): ImageEditProvider {
       const img = await fetch(url, { signal });
       if (!img.ok) throw new ProviderError('Could not download the generated image.', 502, true);
       return { bytes: new Uint8Array(await img.arrayBuffer()), mimeType: img.headers.get('content-type') ?? 'image/png', model };
-    },
-  };
+  }
 }

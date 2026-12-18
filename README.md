@@ -103,6 +103,10 @@ Edit the catalogue in `scripts/catalog-source.mjs`, then run `npm run seed:sql` 
 
 ---
 
+## AI catalogue photos
+
+Admin → Hairstyles → **AI photos** walks through the catalogue one style at a time: the `hair-transform` function (action `preview`, admins only, no credits charged) asks the AI provider for a 4:5 studio portrait of a fictional model wearing the style, the browser compresses it to WebP (~80 KB) and stores it in the public `hairstyle-images` bucket. Keep the page open while it runs; *Stop* and *Continue* are safe. Single styles can be redone from the hairstyle editor (**AI photo** button).
+
 ## Credits & payments (Paystack)
 
 Users buy credit packs through Paystack. Each AI generation uses 1 credit, and a failed generation is refunded automatically. New users get 2 free credits, and admins generate free. Default packs are 10 for ₦800, 30 for ₦2,300 and 100 for ₦7,800. They're priced at the AI cost plus 25%, with Paystack's fee added on top. Edit them in **Admin → Settings**, which shows the profit per pack.
@@ -154,6 +158,6 @@ No other paid dependencies are used.
 | 9. Test & deploy | Type-check and build pass; migrations applied twice to Postgres (idempotent); RLS tested as user A, user B and admin; headless UI screenshots | Vercel + Supabase deploy | See setup |
 
 ### Known limitations / next steps
-- Hairstyle cards use labelled silhouette **illustrations** until admins upload reference photos (no stock photos were invented).
+- Hairstyle cards use labelled silhouette **illustrations** until a photo is added. Admins can upload one, or press **Admin → Hairstyles → AI photos** to create realistic studio photos of fictional models for every style in one go (≈ $0.04 each, about $5 for the full catalogue). AI photos are labelled “AI sample model” on the style page.
 - Face-shape thresholds are heuristics calibrated on limited samples. Results are always labelled as estimates.
 - Future: real-time AR overlays, beard simulator, hairline preview, community gallery, subscriptions. The provider and catalogue structures are designed to accommodate these.

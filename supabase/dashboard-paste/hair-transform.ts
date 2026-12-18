@@ -3,6 +3,7 @@
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import { decodeBase64 } from 'jsr:@std/encoding@1/base64';
+import { encodeBase64 } from 'jsr:@std/encoding@1/base64';
 
 // ── _shared/cors.ts ──
 const corsHeaders = {
@@ -38,6 +39,8 @@ interface ImageEditProvider {
   /** Human-readable reason shown to admins when not configured. */
   missingConfig(): string[];
   edit(req: EditRequest, signal: AbortSignal): Promise<EditResult>;
+  /** Text-to-image (used by admins to create catalogue preview photos). */
+  generate(prompt: string, aspectRatio: string, signal: AbortSignal): Promise<EditResult>;
 }
 
 class ProviderError extends Error {
@@ -52,38 +55,47 @@ class ProviderError extends Error {
 function geminiProvider(): ImageEditProvider {
   const key = Deno.env.get('GEMINI_API_KEY') ?? '';
   const model = Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash-image';
+  // deno-lint-ignore no-explicit-any
+  async function call(parts: any[], aspectRatio: string | undefined, signal: AbortSignal): Promise<EditResult> {
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'], ...(aspectRatio ? { imageConfig: { aspectRatio } } : {}) },
+      }),
+    });
+    const json = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      const msg = json?.error?.message ?? `Gemini error ${res.status}`;
+      if (res.status === 429) throw new ProviderError(`Gemini quota or rate limit reached: ${msg}`, 429, true);
+      if (res.status === 400 || res.status === 403) throw new ProviderError(`Gemini rejected the request: ${msg}`, 502, false);
+      throw new ProviderError(msg, 502, true);
+    }
+    // deno-lint-ignore no-explicit-any
+    const out: any[] = json?.candidates?.[0]?.content?.parts ?? [];
+    const img = out.find((p) => p.inlineData?.data || p.inline_data?.data);
+    if (!img) {
+      const reason = json?.candidates?.[0]?.finishReason ?? json?.promptFeedback?.blockReason;
+      const text = out.find((p) => p.text)?.text;
+      throw new ProviderError(`Gemini returned no image${reason ? ` (${reason})` : ''}${text ? `: ${String(text).slice(0, 200)}` : ''}`, 502, true);
+    }
+    const data = img.inlineData ?? img.inline_data;
+    return { bytes: decodeBase64(data.data), mimeType: data.mimeType ?? data.mime_type ?? 'image/png', model };
+  }
+
   return {
     id: 'gemini',
     label: 'Google Gemini',
     model,
     isConfigured: () => key.length > 0,
     missingConfig: () => (key ? [] : ['GEMINI_API_KEY']),
-    async edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
-      const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
-        method: 'POST',
-        signal,
-        headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts: [{ inline_data: { mime_type: req.mimeType, data: req.imageBase64 } }, { text: req.prompt }] }],
-          generationConfig: { responseModalities: ['TEXT', 'IMAGE'] },
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const msg = json?.error?.message ?? `Gemini error ${res.status}`;
-        if (res.status === 429) throw new ProviderError(`Gemini quota or rate limit reached: ${msg}`, 429, true);
-        if (res.status === 400 || res.status === 403) throw new ProviderError(`Gemini rejected the request: ${msg}`, 502, false);
-        throw new ProviderError(msg, 502, true);
-      }
-      const parts: any[] = json?.candidates?.[0]?.content?.parts ?? [];
-      const img = parts.find((p) => p.inlineData?.data || p.inline_data?.data);
-      if (!img) {
-        const reason = json?.candidates?.[0]?.finishReason ?? json?.promptFeedback?.blockReason;
-        const text = parts.find((p) => p.text)?.text;
-        throw new ProviderError(`Gemini returned no image${reason ? ` (${reason})` : ''}${text ? `: ${String(text).slice(0, 200)}` : ''}`, 502, true);
-      }
-      const data = img.inlineData ?? img.inline_data;
-      return { bytes: decodeBase64(data.data), mimeType: data.mimeType ?? data.mime_type ?? 'image/png', model };
+    edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
+      return call([{ inline_data: { mime_type: req.mimeType, data: req.imageBase64 } }, { text: req.prompt }], undefined, signal);
+    },
+    generate(prompt: string, aspectRatio: string, signal: AbortSignal): Promise<EditResult> {
+      return call([{ text: prompt }], aspectRatio, signal);
     },
   };
 }
@@ -102,19 +114,21 @@ function replicateProvider(): ImageEditProvider {
     model,
     isConfigured: () => token.length > 0,
     missingConfig: () => (token ? [] : ['REPLICATE_API_TOKEN']),
-    async edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
+    edit(req: EditRequest, signal: AbortSignal): Promise<EditResult> {
+      return run({ prompt: req.prompt, input_image: `data:${req.mimeType};base64,${req.imageBase64}`, aspect_ratio: 'match_input_image' }, signal);
+    },
+    generate(prompt: string, aspectRatio: string, signal: AbortSignal): Promise<EditResult> {
+      return run({ prompt, aspect_ratio: aspectRatio }, signal);
+    },
+  };
+
+  async function run(input: Record<string, string>, signal: AbortSignal): Promise<EditResult> {
       const res = await fetch(`https://api.replicate.com/v1/models/${model}/predictions`, {
         method: 'POST',
         signal,
         headers: { ...headers, Prefer: 'wait=55' },
         body: JSON.stringify({
-          input: {
-            prompt: req.prompt,
-            input_image: `data:${req.mimeType};base64,${req.imageBase64}`,
-            output_format: 'png',
-            aspect_ratio: 'match_input_image',
-            safety_tolerance: 2,
-          },
+          input: { ...input, output_format: 'png', safety_tolerance: 2 },
         }),
       });
       let pred = await res.json().catch(() => ({}));
@@ -136,8 +150,7 @@ function replicateProvider(): ImageEditProvider {
       const img = await fetch(url, { signal });
       if (!img.ok) throw new ProviderError('Could not download the generated image.', 502, true);
       return { bytes: new Uint8Array(await img.arrayBuffer()), mimeType: img.headers.get('content-type') ?? 'image/png', model };
-    },
-  };
+  }
 }
 
 // ── _shared/providers/index.ts ──
@@ -202,6 +215,28 @@ function buildPrompt(style: StyleForPrompt | null, colour: ColourForPrompt | nul
   return parts.join(' ');
 }
 
+interface PreviewStyle extends StyleForPrompt {
+  catalog: 'men' | 'women' | 'unisex';
+}
+
+/** Catalogue preview photo: a fictional model wearing the style, studio lit, hair fully visible. */
+function buildPreviewPrompt(style: PreviewStyle): string {
+  const person = style.catalog === 'men' ? 'a young adult Black African man' : style.catalog === 'women' ? 'a young adult Black African woman' : 'a young adult Black African person';
+  const parts = [
+    `Professional salon lookbook photograph of ${person} wearing the hairstyle "${style.name}": ${style.description}`,
+    `Hair length: ${LENGTH[style.length] ?? style.length}.`,
+  ];
+  if (style.texture !== 'any') parts.push(`Hair texture: ${style.texture}.`);
+  if (style.region) parts.push(`This is a style associated with ${style.region}; render it authentically and respectfully.`);
+  if (style.prompt_hint) parts.push(style.prompt_hint);
+  parts.push(
+    'Head-and-shoulders portrait, slight three-quarter angle so the shape of the cut and its sides are clearly visible. The entire hairstyle must be in frame and in sharp focus, it is the subject of the photo.',
+    'Soft warm studio lighting, plain warm dark brown seamless backdrop, simple neutral top, natural relaxed expression, realistic skin texture.',
+    'Photorealistic, high-end editorial quality, 85mm lens look. The person is fictional, not a celebrity. No text, logos, watermarks, borders or collage: a single photo.',
+  );
+  return parts.join(' ');
+}
+
 // ── _shared/billing.ts ──
 // Shared Paystack + credits logic used by the `payments` and `paystack-webhook` functions.
 // deno-lint-ignore no-explicit-any
@@ -256,8 +291,10 @@ async function fulfilPayment(admin: SupabaseClient, reference: string) {
 //
 // POST { action: "status" }   → provider configuration + caller's usage
 // POST { action: "generate", image, hairstyleId?, colour?, keepOriginal? }
+// POST { action: "preview", hairstyleId }   (admins only) → AI catalogue photo as a data URL
 //
 // API keys are read from Supabase secrets and never leave the server.
+
 
 
 
@@ -321,6 +358,28 @@ Deno.serve(async (req) => {
       usage: { ...usage, limits },
       credits: { enabled: billing.enabled, charged: charge, balance },
     });
+  }
+
+  if (body.action === 'preview') {
+    if (!isAdmin) return json({ error: 'Only administrators can create catalogue photos.', code: 'FORBIDDEN' }, 403);
+    if (!provider.isConfigured()) return json({ error: `The AI provider is not configured. Set ${provider.missingConfig().join(', ')} as a Supabase secret.`, code: 'PROVIDER_NOT_CONFIGURED' }, 503);
+    const { data: style } = await admin.from('hairstyles')
+      .select('id, name, description, length, texture, tags, region, prompt_hint, catalog')
+      .eq('id', String(body.hairstyleId ?? '')).maybeSingle();
+    if (!style) return json({ error: 'Hairstyle not found.' }, 404);
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 140_000);
+    try {
+      const result = await provider.generate(buildPreviewPrompt(style), '4:5', controller.signal);
+      return json({ image: `data:${result.mimeType};base64,${encodeBase64(result.bytes)}`, model: result.model });
+    } catch (e) {
+      const err = e as Error;
+      const isAbort = err.name === 'AbortError';
+      const status = e instanceof ProviderError ? e.status : isAbort ? 504 : 500;
+      return json({ error: isAbort ? 'The AI provider took too long to respond.' : err.message, code: 'GENERATION_FAILED', retryable: e instanceof ProviderError ? e.retryable : true }, status);
+    } finally {
+      clearTimeout(timeout);
+    }
   }
 
   if (body.action !== 'generate') return json({ error: 'Unknown action' }, 400);
