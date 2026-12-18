@@ -170,14 +170,20 @@ function cloudflareProvider(): ImageEditProvider {
   const account = Deno.env.get('CLOUDFLARE_ACCOUNT_ID') ?? '';
   const token = Deno.env.get('CLOUDFLARE_API_TOKEN') ?? '';
   const model = Deno.env.get('CLOUDFLARE_MODEL') || '@cf/black-forest-labs/flux-2-klein-4b';
+  // Preferred: a tiny Worker with an AI binding (see cloudflare/hairvision-ai.js), so no API token is needed.
+  const workerUrl = Deno.env.get('CLOUDFLARE_WORKER_URL') ?? '';
+  const workerKey = Deno.env.get('CLOUDFLARE_WORKER_KEY') ?? '';
+  const viaWorker = workerUrl.length > 0 && workerKey.length > 0;
 
   async function run(form: FormData, signal: AbortSignal): Promise<EditResult> {
-    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
-      method: 'POST',
-      signal,
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
-    });
+    const res = viaWorker
+      ? await fetch(`${workerUrl.replace(/\/$/, '')}/?model=${encodeURIComponent(model)}`, { method: 'POST', signal, headers: { 'x-hv-key': workerKey }, body: form })
+      : await fetch(`https://api.cloudflare.com/client/v4/accounts/${account}/ai/run/${model}`, {
+        method: 'POST',
+        signal,
+        headers: { Authorization: `Bearer ${token}` },
+        body: form,
+      });
     const json = await res.json().catch(() => ({}));
     if (!res.ok || json?.success === false) {
       const msg = json?.errors?.map((e: { message: string }) => e.message).join('; ') || `Cloudflare error ${res.status}`;
@@ -185,7 +191,7 @@ function cloudflareProvider(): ImageEditProvider {
       if (res.status === 429 || /neuron|daily|limit|quota/i.test(msg)) {
         throw new ProviderError('Today’s free AI allowance has been used up. It resets every day at 1am (Nigeria time). Please try again tomorrow.', 429, false);
       }
-      if (res.status === 401 || res.status === 403) throw new ProviderError('The AI service is not set up correctly. (Admin: check CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID.)', 503, false);
+      if (res.status === 401 || res.status === 403) throw new ProviderError('The AI service is not set up correctly. (Admin: check the Cloudflare worker URL/key or API token secrets.)', 503, false);
       throw new ProviderError('The AI service could not create this image. Please try again.', 502, true);
     }
     const b64: string | undefined = json?.result?.image ?? json?.image;
@@ -205,8 +211,8 @@ function cloudflareProvider(): ImageEditProvider {
     id: 'cloudflare',
     label: 'Cloudflare Workers AI',
     model,
-    isConfigured: () => account.length > 0 && token.length > 0,
-    missingConfig: () => [...(account ? [] : ['CLOUDFLARE_ACCOUNT_ID']), ...(token ? [] : ['CLOUDFLARE_API_TOKEN'])],
+    isConfigured: () => viaWorker || (account.length > 0 && token.length > 0),
+    missingConfig: () => (viaWorker ? [] : [...(account ? [] : ['CLOUDFLARE_ACCOUNT_ID']), ...(token ? [] : ['CLOUDFLARE_API_TOKEN'])]),
     edit(req: EditRequest, signal: AbortSignal) {
       // FLUX.2 [klein] needs reference images under 512×512, so the app sends a small copy.
       const src = req.small;
