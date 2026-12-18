@@ -1,7 +1,7 @@
 export default function Privacy() {
   const items: [string, string][] = [
     ['Face scanning', 'Facial landmark detection runs entirely in your browser using Google MediaPipe. The photo used for scanning is not uploaded. Only the resulting measurements and estimated face shape are saved to your account, and only if you are signed in.'],
-    ['AI transformations', 'When you press Generate, your photo is sent over an encrypted connection to our server (a Supabase Edge Function) and then to the configured AI image provider (e.g. Google Gemini or Replicate) solely to produce the edited image. API keys are kept on the server, never in the app.'],
+    ['AI transformations', 'When you press Generate, your photo is sent over an encrypted connection to our server (a Supabase Edge Function) and then to our AI image provider, currently Cloudflare Workers AI (FLUX.2 model, which Cloudflare runs with zero data retention), solely to produce the edited image. The provider does not keep your photo or use it for training. API keys are kept on the server, never in the app.'],
     ['Storage', 'Generated images are stored in a private storage bucket only you can access via short-lived signed links. Original photos are not stored unless you turn on “Keep originals”. Photos are never shown to other users.'],
     ['Consent', 'We ask for consent before any photo is processed. You can withdraw consent in Settings at any time.'],
     ['Deletion', 'Delete individual results from History, or everything from Settings → Delete my data. Deletion removes the files from storage, not just from the list.'],
