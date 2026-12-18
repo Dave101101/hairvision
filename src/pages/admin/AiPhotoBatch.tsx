@@ -76,7 +76,7 @@ export function AiPhotoBatch({ styles, onChanged }: { styles: Hairstyle[]; onCha
             break;
           } catch (e) {
             const err = e as ApiError;
-            if (['PROVIDER_NOT_CONFIGURED', 'FUNCTION_NOT_DEPLOYED', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(err.code ?? '')) {
+            if (['PROVIDER_NOT_CONFIGURED', 'FUNCTION_NOT_DEPLOYED', 'FORBIDDEN', 'UNAUTHENTICATED'].includes(err.code ?? '') || err.status === 503) {
               setFatal(err.message);
               stopRef.current = true;
               break;

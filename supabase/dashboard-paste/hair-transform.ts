@@ -69,7 +69,14 @@ function geminiProvider(): ImageEditProvider {
     const json = await res.json().catch(() => ({}));
     if (!res.ok) {
       const msg = json?.error?.message ?? `Gemini error ${res.status}`;
-      if (res.status === 429) throw new ProviderError(`Gemini quota or rate limit reached: ${msg}`, 429, true);
+      if (res.status === 429) {
+        console.error('Gemini 429:', msg);
+        // "limit: 0" / "Free Tier" = the key's Google project has no billing, so image generation is disabled.
+        if (/limit:\s*0\b|free tier/i.test(msg)) {
+          throw new ProviderError('The AI service is not active yet. (Admin: the Gemini API key is on the free tier, which does not include image generation. Turn on billing for this key in Google AI Studio.)', 503, false);
+        }
+        throw new ProviderError('The AI service is busy right now. Please try again in a minute.', 429, true);
+      }
       if (res.status === 400 || res.status === 403) throw new ProviderError(`Gemini rejected the request: ${msg}`, 502, false);
       throw new ProviderError(msg, 502, true);
     }

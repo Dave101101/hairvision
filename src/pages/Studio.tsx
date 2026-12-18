@@ -192,11 +192,11 @@ export default function Studio({ mode: initialMode = 'style' }: { mode?: 'style'
           )}
 
           {error && (
-            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card flex gap-3 border-rose/40 p-4" role="alert">
+            <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="card flex min-w-0 gap-3 border-rose/40 p-4" role="alert">
               <AlertTriangle className="mt-0.5 size-5 shrink-0 text-rose" />
-              <div className="flex-1 text-sm">
+              <div className="min-w-0 flex-1 text-sm">
                 <p className="font-semibold">{error.code === 'PROVIDER_NOT_CONFIGURED' ? 'AI provider not configured' : error.code === 'INSUFFICIENT_CREDITS' ? 'Out of credits' : error.code?.startsWith('LIMIT') ? 'Generation limit reached' : 'Generation failed'}</p>
-                <p className="mt-1 text-muted">{error.message}</p>
+                <p className="mt-1 break-words text-muted [overflow-wrap:anywhere]">{error.message}</p>
                 {error.code === 'INSUFFICIENT_CREDITS' && <Link to="/app/credits" className="mt-3 inline-flex items-center gap-1.5 rounded-xl gold-bg px-3 py-2 text-xs font-bold text-[#1a120b]"><Coins className="size-4" />Buy credits</Link>}
                 {error.retryable && <Button size="sm" variant="secondary" className="mt-3" icon={<RefreshCw className="size-4" />} onClick={generate}>Try again</Button>}
               </div>
