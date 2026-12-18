@@ -130,7 +130,7 @@ export default function Settings() {
       </div>
 
       <Modal open={wipe} onClose={() => setWipe(false)} title="Delete all your data?">
-        <p className="text-sm text-muted">This permanently removes every generated image, stored original, profile photo, face scan and favourite. Your login stays so you can start fresh. To close your account entirely, email <a href="mailto:ibukundavid552@gmail.com" className="font-semibold text-accent underline break-all">ibukundavid552@gmail.com</a>.</p>
+        <p className="text-sm text-muted">This permanently removes every generated image, stored original, profile photo, face scan and favourite. Your login stays so you can start fresh. To close your account entirely, email <a href="mailto:hairvisionsupport@gmail.com" className="font-semibold text-accent underline break-all">hairvisionsupport@gmail.com</a>.</p>
         <div className="mt-6 flex justify-end gap-2"><Button variant="ghost" onClick={() => setWipe(false)}>Cancel</Button><Button variant="danger" loading={wiping} onClick={wipeAll}>Delete everything</Button></div>
       </Modal>
     </div>

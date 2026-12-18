@@ -1,4 +1,4 @@
-export const CONTACT_EMAIL = 'ibukundavid552@gmail.com';
+export const CONTACT_EMAIL = 'hairvisionsupport@gmail.com';
 
 export default function Privacy() {
   const items: [string, string][] = [
